@@ -173,6 +173,7 @@ public sealed class WorkspaceManager : IDisposable
             tab.FocusedPane = tab.Tiling.Panes.FirstOrDefault();
         }
 
+        tab.RefreshWaitingCount();
         return true;
     }
 
@@ -227,5 +228,6 @@ public sealed class WorkspaceManager : IDisposable
                 tab.FocusedPane = activated;
             }
         };
+        pane.AgentWaitingChanged += _ => tab.RefreshWaitingCount();
     }
 }

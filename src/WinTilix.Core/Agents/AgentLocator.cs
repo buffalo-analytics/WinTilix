@@ -4,7 +4,14 @@ using WinTilix.Native;
 
 namespace WinTilix.Agents;
 
-public sealed record AgentInfo(string Name, string? Role, AgentRoleKind Kind, string? Status);
+public sealed record AgentInfo(
+    string Name, string? Role, AgentRoleKind Kind, string? Status, string? WaitingFor = null)
+{
+    public bool IsWaiting => AgentStatus.IsWaiting(Status);
+}
+
+/// <summary>One entry of the Claude Code session registry (~/.claude/sessions/&lt;pid&gt;.json).</summary>
+public sealed record AgentSession(string Name, string? Status, string? WaitingFor);
 
 /// <summary>
 /// Finds the Claude Code agent running inside a pane by walking the pane's process tree and
@@ -15,7 +22,7 @@ public static class AgentLocator
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(2);
     private static readonly object Gate = new();
     private static DateTime _loadedAt = DateTime.MinValue;
-    private static Dictionary<int, (string Name, string? Status)> _sessions = new();
+    private static Dictionary<int, AgentSession> _sessions = new();
     private static Dictionary<int, List<int>> _children = new();
 
     public static string SessionsDirectory =>
@@ -24,7 +31,7 @@ public static class AgentLocator
 
     public static AgentInfo? Find(int rootPid)
     {
-        Dictionary<int, (string Name, string? Status)> sessions;
+        Dictionary<int, AgentSession> sessions;
         Dictionary<int, List<int>> children;
         lock (Gate)
         {
@@ -45,9 +52,10 @@ public static class AgentLocator
             return null;
         }
 
-        var (name, status) = sessions[pid.Value];
-        AgentRoleCatalog.Load().TryGetValue(name, out var role);
-        return new AgentInfo(name, role, AgentRoleCatalog.Classify(role), status);
+        var session = sessions[pid.Value];
+        AgentRoleCatalog.Load().TryGetValue(session.Name, out var role);
+        return new AgentInfo(
+            session.Name, role, AgentRoleCatalog.Classify(role), session.Status, session.WaitingFor);
     }
 
     /// <summary>Breadth-first search from the root, so the agent nearest the pane's shell wins.</summary>
@@ -81,9 +89,9 @@ public static class AgentLocator
         return null;
     }
 
-    public static Dictionary<int, (string Name, string? Status)> ReadSessions(string directory)
+    public static Dictionary<int, AgentSession> ReadSessions(string directory)
     {
-        var result = new Dictionary<int, (string Name, string? Status)>();
+        var result = new Dictionary<int, AgentSession>();
         try
         {
             foreach (var file in Directory.EnumerateFiles(directory, "*.json"))
@@ -95,8 +103,8 @@ public static class AgentLocator
                     if (root.TryGetProperty("pid", out var pid) && pid.TryGetInt32(out var id) &&
                         root.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } n)
                     {
-                        var status = root.TryGetProperty("status", out var st) ? st.GetString() : null;
-                        result[id] = (n, status);
+                        result[id] = new AgentSession(
+                            n, ReadOptionalString(root, "status"), ReadOptionalString(root, "waitingFor"));
                     }
                 }
                 catch
@@ -112,6 +120,11 @@ public static class AgentLocator
 
         return result;
     }
+
+    private static string? ReadOptionalString(JsonElement root, string property) =>
+        root.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     private static Dictionary<int, List<int>> ReadProcessTree()
     {

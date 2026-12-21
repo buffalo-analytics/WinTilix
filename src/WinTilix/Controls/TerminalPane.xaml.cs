@@ -18,6 +18,8 @@ namespace WinTilix.Controls;
 
 public partial class TerminalPane : UserControl, ISyncTarget
 {
+    private static readonly SolidColorBrush WaitingBrush = CreateFrozenBrush(0xd3, 0x2f, 0x2f);
+
     private readonly SessionHub _hub;
     private bool _isSsh;
     private ConPtySession? _session;
@@ -50,6 +52,12 @@ public partial class TerminalPane : UserControl, ISyncTarget
     public event Action<TerminalPane, Orientation>? SplitRequested;
     public event Action<TerminalPane>? CloseRequested;
     public event Action<TerminalPane>? Activated;
+
+    /// <summary>Raised when this pane's agent starts or stops waiting for the user.</summary>
+    public event Action<TerminalPane>? AgentWaitingChanged;
+
+    /// <summary>The agent found by the last lookup (refreshed by the pane's own agent timer).</summary>
+    public AgentInfo? Agent { get; private set; }
 
     public TerminalPane(SessionHub hub, string commandLine, string title)
     {
@@ -104,6 +112,17 @@ public partial class TerminalPane : UserControl, ISyncTarget
 
     private void ApplyAgent(AgentInfo? agent)
     {
+        var wasWaiting = Agent?.IsWaiting == true;
+        Agent = agent;
+        UpdateAgentBadge(agent);
+        if (wasWaiting != (agent?.IsWaiting == true))
+        {
+            AgentWaitingChanged?.Invoke(this);
+        }
+    }
+
+    private void UpdateAgentBadge(AgentInfo? agent)
+    {
         if (agent is null)
         {
             AgentBadge.Visibility = Visibility.Collapsed;
@@ -112,15 +131,36 @@ public partial class TerminalPane : UserControl, ISyncTarget
         }
 
         var color = (Color)ColorConverter.ConvertFromString(AgentRoleCatalog.ColorHex(agent.Kind));
-        var dot = agent.Status == "busy" ? "●" : "○";
-        AgentBadgeText.Text = agent.Role is { Length: > 0 }
-            ? $"{dot} {agent.Name} · {agent.Kind.ToString().ToLowerInvariant()}"
-            : $"{dot} {agent.Name}";
-        AgentBadgeText.Foreground = new SolidColorBrush(color);
-        AgentBadge.Background = new SolidColorBrush(Color.FromArgb(0x33, color.R, color.G, color.B));
-        AgentBadge.ToolTip = $"{agent.Name}\n{agent.Role ?? "no role set in agent-roles.json"}\nstatus: {agent.Status ?? "unknown"}";
+        var label = agent.Role is { Length: > 0 }
+            ? $"{agent.Name} · {agent.Kind.ToString().ToLowerInvariant()}"
+            : agent.Name;
+        var tooltip = $"{agent.Name}\n{agent.Role ?? "no role set in agent-roles.json"}\nstatus: {agent.Status ?? "unknown"}";
+        if (agent.IsWaiting)
+        {
+            AgentBadgeText.Text = $"! {label} · needs you";
+            AgentBadgeText.Foreground = Brushes.White;
+            AgentBadge.Background = WaitingBrush;
+            AgentBadge.ToolTip = $"{tooltip}\nwaiting for: {agent.WaitingFor ?? "you"}";
+            TitleBar.BorderBrush = WaitingBrush;
+        }
+        else
+        {
+            var dot = agent.Status == "busy" ? "●" : "○";
+            AgentBadgeText.Text = $"{dot} {label}";
+            AgentBadgeText.Foreground = new SolidColorBrush(color);
+            AgentBadge.Background = new SolidColorBrush(Color.FromArgb(0x33, color.R, color.G, color.B));
+            AgentBadge.ToolTip = tooltip;
+            TitleBar.BorderBrush = new SolidColorBrush(color);
+        }
+
         AgentBadge.Visibility = Visibility.Visible;
-        TitleBar.BorderBrush = new SolidColorBrush(color);
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(byte red, byte green, byte blue)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+        brush.Freeze();
+        return brush;
     }
 
     private async void EditAgentColors_Click(object sender, RoutedEventArgs e)

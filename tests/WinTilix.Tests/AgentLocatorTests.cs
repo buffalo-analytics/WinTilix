@@ -62,12 +62,65 @@ public class AgentLocatorTests
 
             var sessions = AgentLocator.ReadSessions(dir);
 
-            Assert.Equal(("davidp-12", "busy"), sessions[10]);
+            Assert.Equal(new AgentSession("davidp-12", "busy", null), sessions[10]);
             Assert.Single(sessions);
         }
         finally
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void ReadSessions_ReadsWaitingForAndIgnoresNonStringValues()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "WinTilix-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(directory, "20.json"),
+                """{"pid":20,"name":"davidp-18","status":"waiting","waitingFor":"input needed"}""");
+            File.WriteAllText(
+                Path.Combine(directory, "21.json"),
+                """{"pid":21,"name":"davidp-19","status":"idle","waitingFor":null}""");
+            File.WriteAllText(
+                Path.Combine(directory, "22.json"),
+                """{"pid":22,"name":"davidp-20","status":7,"waitingFor":{"kind":"permission"}}""");
+            File.WriteAllText(Path.Combine(directory, "20.key"), "not a session");
+
+            var sessions = AgentLocator.ReadSessions(directory);
+
+            Assert.Equal(new AgentSession("davidp-18", "waiting", "input needed"), sessions[20]);
+            Assert.Equal(new AgentSession("davidp-19", "idle", null), sessions[21]);
+            Assert.Equal(new AgentSession("davidp-20", null, null), sessions[22]);
+            Assert.Equal(3, sessions.Count);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("waiting", true)]
+    [InlineData("Waiting", true)]
+    [InlineData("busy", false)]
+    [InlineData("idle", false)]
+    [InlineData("shell", false)]
+    [InlineData(null, false)]
+    public void IsWaiting_MatchesOnlyTheWaitingStatus(string? status, bool expected)
+    {
+        Assert.Equal(expected, AgentStatus.IsWaiting(status));
+        Assert.Equal(expected, new AgentInfo("agent", null, AgentRoleKind.Unknown, status).IsWaiting);
+    }
+
+    [Fact]
+    public void CountWaiting_CountsOnlyWaitingPanes()
+    {
+        string?[] statuses = ["waiting", "busy", null, "idle", "waiting", "shell", "WAITING"];
+
+        Assert.Equal(3, AgentStatus.CountWaiting(statuses));
+        Assert.Equal(0, AgentStatus.CountWaiting([]));
     }
 }

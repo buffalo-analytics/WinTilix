@@ -189,9 +189,108 @@ public partial class MainWindow : Window
 
     private void Tab_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (sender is not FrameworkElement { Tag: WorkspaceTab tab } || tab.IsRenaming)
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            BeginRename(tab);
+            return;
+        }
+
+        _workspaces.Activate(tab);
+    }
+
+    private void RenameTab_Click(object sender, RoutedEventArgs e)
+    {
         if (sender is FrameworkElement { Tag: WorkspaceTab tab })
         {
-            _workspaces.Activate(tab);
+            BeginRename(tab);
+        }
+    }
+
+    private void BeginRename(WorkspaceTab tab)
+    {
+        foreach (var other in _workspaces.Tabs)
+        {
+            other.IsRenaming = false;
+        }
+
+        tab.IsRenaming = true;
+    }
+
+    // The box is collapsed until a rename starts; fill and focus it once it is shown.
+    private void RenameBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox { Tag: WorkspaceTab tab } box || e.NewValue is not true)
+        {
+            return;
+        }
+
+        box.Text = tab.Title;
+        Dispatcher.BeginInvoke(
+            () =>
+            {
+                if (!tab.IsRenaming)
+                {
+                    return;
+                }
+
+                box.Focus();
+                Keyboard.Focus(box);
+                box.SelectAll();
+            },
+            DispatcherPriority.ApplicationIdle);
+    }
+
+    private void RenameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox { Tag: WorkspaceTab tab } box)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            EndRename(tab, box.Text);
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            EndRename(tab, proposedTitle: null);
+        }
+    }
+
+    private void RenameBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox { Tag: WorkspaceTab tab } box)
+        {
+            EndRename(tab, box.Text);
+        }
+    }
+
+    /// <summary>Commits the proposed title (empty keeps the old one); null cancels.</summary>
+    private void EndRename(WorkspaceTab tab, string? proposedTitle)
+    {
+        if (!tab.IsRenaming)
+        {
+            return;
+        }
+
+        tab.IsRenaming = false;
+        if (proposedTitle is not null)
+        {
+            tab.Title = WorkspaceTitle.Resolve(proposedTitle, tab.Title);
+        }
+
+        if (ReferenceEquals(tab, _workspaces.Active))
+        {
+            RefreshActiveWorkspaceUi();
+            tab.FocusedPane?.FocusTerminal();
         }
     }
 
