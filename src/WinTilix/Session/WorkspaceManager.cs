@@ -76,7 +76,7 @@ public sealed class WorkspaceManager : IDisposable
             throw new ArgumentException("Add at least one agent.", nameof(agents));
         }
 
-        var tab = new WorkspaceTab(title);
+        var tab = new WorkspaceTab(title) { IsAgentGroup = true };
         var panes = agents
             .Select(agent =>
             {

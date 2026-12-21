@@ -46,6 +46,12 @@ public sealed class WorkspaceTab : IDisposable, INotifyPropertyChanged
     }
 
     public string? ClusterId { get; set; }
+
+    /// <summary>Opened from a Claude Dev Group: closing it can first ask the agents to stop and save.</summary>
+    public bool IsAgentGroup { get; init; }
+
+    /// <summary>Set while the agents have been asked to stop and save before the tab closes.</summary>
+    public GroupShutdownRun? Shutdown { get; set; }
     public SessionHub Hub { get; }
     public TilingHost Tiling { get; }
     public TerminalPane? FocusedPane { get; set; }

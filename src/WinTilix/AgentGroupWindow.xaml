@@ -29,7 +29,7 @@
       </Grid.ColumnDefinitions>
       <ComboBox x:Name="SavedGroups" Grid.Column="0" Width="190" Style="{StaticResource DarkComboBox}"
                 Height="26" DisplayMemberPath="Name" SelectionChanged="SavedGroups_SelectionChanged"
-                ToolTip="Load a saved group"/>
+                ToolTip="Your saved groups (for example LIMS team A). Pick one to load it, then Open."/>
       <ComboBox x:Name="Templates" Grid.Column="1" Width="210" Margin="8,0,0,0" Style="{StaticResource DarkComboBox}"
                 Height="26" DisplayMemberPath="Name" SelectionChanged="Templates_SelectionChanged"
                 ToolTip="Start from a ready-made team: software, mechanical and mechatronic engineering, scientific veterinary review. Edit it, then Open or Save."/>

@@ -209,6 +209,20 @@ public partial class TerminalPane : UserControl, ISyncTarget
 
     public void ReceiveSyncedInput(string data) => _session?.Write(data);
 
+    /// <summary>Types one line into the pane and submits it; Enter follows after a pause so Claude Code does not treat it as a paste.</summary>
+    public async Task TypeLineAsync(string line)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        session.Write(line);
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        session.Write("\r");
+    }
+
     /// <summary>
     /// Ask xterm to remeasure after the WPF tile size changes (close pane, splitter, window resize).
     /// WebView2 does not reliably raise window.resize for host-control-only size changes.

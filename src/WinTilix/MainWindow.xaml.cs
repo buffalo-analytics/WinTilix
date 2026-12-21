@@ -330,9 +330,89 @@ public partial class MainWindow : Window
         if (sender is FrameworkElement { Tag: WorkspaceTab tab })
         {
             e.Handled = true;
-            _workspaces.CloseTab(tab);
-            RefreshActiveWorkspaceUi();
+            if (tab.IsAgentGroup)
+            {
+                CloseAgentGroup(tab);
+                return;
+            }
+
+            CloseTabNow(tab);
         }
+    }
+
+    private void CloseTabNow(WorkspaceTab tab)
+    {
+        tab.Shutdown?.Dispose();
+        tab.Shutdown = null;
+        _workspaces.CloseTab(tab);
+        RefreshActiveWorkspaceUi();
+    }
+
+    /// <summary>Asks whether the agents should stop at a safe point and save their state before the tab closes.</summary>
+    private async void CloseAgentGroup(WorkspaceTab tab)
+    {
+        if (tab.Shutdown is { } running)
+        {
+            var force = MessageBox.Show(
+                this,
+                $"'{tab.Title}' is closing gracefully: {running.Describe()}\n\nClose it now anyway?",
+                "Close group",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (force == MessageBoxResult.Yes)
+            {
+                CloseTabNow(tab);
+            }
+
+            return;
+        }
+
+        var agents = tab.Tiling.Panes.Count(pane => pane.Agent is not null);
+        if (agents == 0)
+        {
+            CloseTabNow(tab);
+            return;
+        }
+
+        var choice = MessageBox.Show(
+            this,
+            $"Close '{tab.Title}' ({agents} running agent(s))?\n\n" +
+            "Yes: ask every agent to stop at a safe point and save its state (handoff note or memory), " +
+            "then close the tab once all are done, so a new group can continue the work.\n" +
+            "No: close now without asking.\n" +
+            "Cancel: keep the group open.",
+            "Close group",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question);
+        if (choice == MessageBoxResult.No)
+        {
+            CloseTabNow(tab);
+            return;
+        }
+
+        if (choice != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var run = new GroupShutdownRun(tab);
+        tab.Shutdown = run;
+        run.Progress += () =>
+        {
+            if (ReferenceEquals(tab.Shutdown, run))
+            {
+                StatusText.Text = $"Closing '{tab.Title}': {run.Describe()} Click ✕ again to close now.";
+            }
+        };
+        run.Finished += () =>
+        {
+            if (ReferenceEquals(tab.Shutdown, run))
+            {
+                CloseTabNow(tab);
+                StatusText.Text = $"Closed '{tab.Title}': every agent saved its state.";
+            }
+        };
+        await run.StartAsync();
     }
 
     private void SyncToggle_Click(object sender, RoutedEventArgs e)

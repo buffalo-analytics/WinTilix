@@ -48,14 +48,20 @@ public partial class AgentGroupWindow : Window
         Load(AgentGroupTemplates.Copy(template));
         _loading = true;
         Templates.SelectedIndex = 0;
-        SavedGroups.SelectedIndex = -1;
+        SavedGroups.SelectedIndex = 0;
         _loading = false;
     }
 
-    private void RefreshSaved()
+    private static readonly AgentGroupDefinition SavedPlaceholder = new() { Name = "Saved groups..." };
+
+    /// <summary>Reloads the saved groups under a "Saved groups..." title, keeping <paramref name="selectId"/> selected when given.</summary>
+    private void RefreshSaved(string? selectId = null)
     {
         _loading = true;
-        SavedGroups.ItemsSource = AgentGroupStore.LoadAll();
+        var items = new[] { SavedPlaceholder }.Concat(AgentGroupStore.LoadAll()).ToList();
+        SavedGroups.ItemsSource = items;
+        var index = selectId is null ? -1 : items.FindIndex(group => group != SavedPlaceholder && group.Id == selectId);
+        SavedGroups.SelectedIndex = index < 0 ? 0 : index;
         _loading = false;
     }
 
@@ -84,7 +90,7 @@ public partial class AgentGroupWindow : Window
 
     private void SavedGroups_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_loading && SavedGroups.SelectedItem is AgentGroupDefinition group)
+        if (!_loading && SavedGroups.SelectedItem is AgentGroupDefinition group && !ReferenceEquals(group, SavedPlaceholder))
         {
             Load(group);
         }
@@ -106,8 +112,8 @@ public partial class AgentGroupWindow : Window
     {
         try
         {
-            AgentGroupStore.Save(Collect());
-            RefreshSaved();
+            var saved = AgentGroupStore.Save(Collect());
+            RefreshSaved(saved.Id);
             return true;
         }
         catch (ArgumentException ex)
