@@ -34,6 +34,7 @@ VersionInfoVersion={#AppVersion}
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: checkedonce
 
 [Files]
+; Includes cli\wintilix.exe. WinTilix puts that folder on each pane's PATH; the system PATH is never changed.
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

@@ -22,6 +22,8 @@
   <ItemGroup>
     <ProjectReference Include="..\WinTilix.Core\WinTilix.Core.csproj" />
     <ProjectReference Include="..\..\tools\WinTilix.PtyHost\WinTilix.PtyHost.csproj" />
+    <!-- Built alongside but not referenced or copied: wintilix.* must not overwrite WinTilix.* (names ignore case). -->
+    <ProjectReference Include="..\WinTilix.Cli\WinTilix.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,6 +36,8 @@
   <PropertyGroup>
     <PtyHostBuildDir>$(MSBuildThisFileDirectory)..\..\tools\WinTilix.PtyHost\bin\$(Configuration)\net8.0-windows\</PtyHostBuildDir>
     <PtyHostBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(PtyHostBuildDir)$(RuntimeIdentifier)\</PtyHostBuildDir>
+    <CliBuildDir>$(MSBuildThisFileDirectory)..\WinTilix.Cli\bin\$(Configuration)\net8.0-windows\</CliBuildDir>
+    <CliBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(CliBuildDir)$(RuntimeIdentifier)\</CliBuildDir>
   </PropertyGroup>
 
   <Target Name="CopyPtyHost" AfterTargets="Build">
@@ -43,6 +47,16 @@
     <Copy SourceFiles="@(PtyHostFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
     <Error Condition="!Exists('$(TargetDir)WinTilix.PtyHost.exe')"
            Text="WinTilix.PtyHost.exe was not copied from $(PtyHostBuildDir)." />
+  </Target>
+
+  <!-- Panes get the cli folder on their PATH, so only wintilix.exe and its files go there. -->
+  <Target Name="CopyCli" AfterTargets="Build">
+    <ItemGroup>
+      <CliFiles Include="$(CliBuildDir)wintilix.*" Exclude="$(CliBuildDir)wintilix.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CliFiles)" DestinationFolder="$(TargetDir)cli\" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(TargetDir)cli\wintilix.exe')"
+           Text="wintilix.exe was not copied from $(CliBuildDir)." />
   </Target>
 
 </Project>

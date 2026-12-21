@@ -8,6 +8,7 @@ return args.FirstOrDefault() switch
 {
     "sync" => Checker.RunSync(),
     "resize" => Checker.RunResize(),
+    "environment" => Checker.RunEnvironment(),
     _ => Checker.RunEcho()
 };
 
@@ -29,6 +30,27 @@ static class Checker
         Console.WriteLine("ESC=" + string.Concat(visible.Select(ch => ch is >= ' ' and <= '~' ? ch.ToString() : $"\\x{(int)ch:X2}")));
         Console.WriteLine($"PTY_CHECK_ECHO_FAIL pid={session.ProcessId}");
         return 2;
+    }
+
+    // The pane environment (wintilix on PATH, the pipe name) must reach the shell through PtyHost.
+    public static int RunEnvironment()
+    {
+        const string marker = "WIN_TILIX_ENV_OK";
+        var output = new StringBuilder();
+        var environment = new Dictionary<string, string?> { ["WINTILIX_PTY_CHECK"] = marker };
+        using var session = ConPtySession.Start(
+            CmdSlashC("%WINTILIX_PTY_CHECK%"), workingDirectory: null, 80, 24, Append(output), environment);
+        var visible = WaitUntil(output, static t => t.Contains(marker), TimeSpan.FromSeconds(8)).Replace("\0", "");
+        if (visible.Contains(marker))
+        {
+            Console.WriteLine("PTY_CHECK_ENVIRONMENT_OK");
+            Console.WriteLine("pty-output: " + MarkerLine(StripAnsi(visible), marker));
+            return 0;
+        }
+
+        Console.WriteLine("PTY_CHECK_ENVIRONMENT_FAIL");
+        Console.WriteLine(StripAnsi(visible));
+        return 5;
     }
 
     public static int RunSync()

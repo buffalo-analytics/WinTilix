@@ -136,7 +136,7 @@ public partial class AgentGroupWindow : Window
         DialogResult = true;
     }
 
-    /// <summary>One agent's card: name, role, model, folder, system prompt and first message.</summary>
+    /// <summary>One agent's card: name, role, model, folder, system prompt, first message and auto-compact.</summary>
     private sealed class AgentRow
     {
         private readonly TextBox _name;
@@ -145,6 +145,7 @@ public partial class AgentGroupWindow : Window
         private readonly TextBox _folder;
         private readonly TextBox _prompt;
         private readonly TextBox _first;
+        private readonly CheckBox _autoCompact;
 
         public Border Card { get; }
 
@@ -173,6 +174,15 @@ public partial class AgentGroupWindow : Window
             _folder = new TextBox { Style = Dark("DarkTextBox"), Text = spec.Folder, ToolTip = "Working folder (empty = your user folder)" };
             _prompt = new TextBox { Style = Dark("DarkTextBox"), Text = spec.Prompt, ToolTip = "Role prompt, appended to Claude's system prompt" };
             _first = new TextBox { Style = Dark("DarkTextBox"), Text = spec.FirstMessage, ToolTip = "Optional first message; empty leaves the agent waiting" };
+
+            _autoCompact = new CheckBox
+            {
+                Content = "Auto-compact when the agent asks",
+                IsChecked = spec.AutoCompact,
+                Margin = new Thickness(90, 8, 0, 0),
+                Foreground = new SolidColorBrush(Color.FromRgb(0xe6, 0xe6, 0xe6)),
+                ToolTip = "When the agent runs 'wintilix compact', WinTilix types /compact once the agent has been idle for 5 s (at most once per 10 minutes)",
+            };
 
             var browse = new Button { Content = "…", Width = 30, Margin = new Thickness(6, 0, 0, 0) };
             browse.Click += (_, _) =>
@@ -208,6 +218,7 @@ public partial class AgentGroupWindow : Window
             stack.Children.Add(Labeled("Folder", folderRow));
             stack.Children.Add(Labeled("Role prompt", _prompt));
             stack.Children.Add(Labeled("First message", _first));
+            stack.Children.Add(_autoCompact);
 
             Card = new Border
             {
@@ -229,6 +240,7 @@ public partial class AgentGroupWindow : Window
             Folder = _folder.Text.Trim(),
             Prompt = _prompt.Text,
             FirstMessage = _first.Text,
+            AutoCompact = _autoCompact.IsChecked == true,
         };
 
         private static DockPanel Labeled(string label, UIElement control)

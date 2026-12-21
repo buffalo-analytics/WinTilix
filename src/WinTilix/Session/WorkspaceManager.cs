@@ -69,7 +69,7 @@ public sealed class WorkspaceManager : IDisposable
     }
 
     /// <summary>One tile per command, all started together. Sync stays off: agents get different input.</summary>
-    public WorkspaceTab OpenAgentGroup(string title, IReadOnlyList<(string CommandLine, string Title)> agents)
+    public WorkspaceTab OpenAgentGroup(string title, IReadOnlyList<(string CommandLine, string Title, bool AutoCompact)> agents)
     {
         if (agents.Count == 0)
         {
@@ -81,6 +81,7 @@ public sealed class WorkspaceManager : IDisposable
             .Select(agent =>
             {
                 var pane = _createPane(tab.Hub, agent.CommandLine, agent.Title);
+                pane.AutoCompact = agent.AutoCompact;
                 WirePane(tab, pane);
                 return pane;
             })

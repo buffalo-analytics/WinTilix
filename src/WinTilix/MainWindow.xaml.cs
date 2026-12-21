@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using WinTilix.Agents;
 using WinTilix.Controls;
 using WinTilix.Diagnostics;
+using WinTilix.Remote;
 using WinTilix.Session;
 using WinTilix.Terminal;
 using WinTilix.Updates;
@@ -27,6 +28,8 @@ public partial class MainWindow : Window
     private readonly WorkspaceManager _workspaces;
     private readonly UpdateCheckCoordinator _updateChecker;
     private readonly DispatcherTimer _updatePollTimer;
+    private readonly IReadOnlyDictionary<string, string?> _paneEnvironment;
+    private readonly RemoteServer _remoteServer;
     private SessionHub? _syncBoundHub;
 
     public ICommand SplitRightCommand { get; }
@@ -40,6 +43,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         _windowTheme = new WindowTheme(this);
+        var pipeName = RemoteProtocol.PipeNameFor(Environment.ProcessId);
+        _paneEnvironment = CreatePaneEnvironment(pipeName);
         _updateService = new GitHubUpdateService(_httpClient, "buffalo-analytics", "WinTilix");
         _updateChecker = new UpdateCheckCoordinator(
             token => _updateService.CheckAsync(CurrentVersion, token));
@@ -47,6 +52,10 @@ public partial class MainWindow : Window
         _updatePollTimer.Tick += async (_, _) => await PollForUpdatesAsync();
         _workspaces = new WorkspaceManager(CreatePane);
         _workspaces.ActiveChanged += OnActiveWorkspaceChanged;
+        var paneCommands = new PaneCommandHandler(_workspaces, Dispatcher);
+        paneCommands.TabRenamed += OnTabRenamedByCommand;
+        _remoteServer = new RemoteServer(pipeName, paneCommands.HandleAsync);
+        _remoteServer.Start();
 
         SplitRightCommand = new RelayCommand(() => _workspaces.SplitActive(Orientation.Horizontal));
         SplitDownCommand = new RelayCommand(() => _workspaces.SplitActive(Orientation.Vertical));
@@ -72,6 +81,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _updatePollTimer.Stop();
+            _remoteServer.Dispose();
             _httpClient.Dispose();
             _windowTheme.Dispose();
             _workspaces.Dispose();
@@ -80,7 +90,8 @@ public partial class MainWindow : Window
 
     private TerminalPane CreatePane(SessionHub hub, string commandLine, string title)
     {
-        var pane = new TerminalPane(hub, commandLine, title);
+        var pane = new TerminalPane(hub, commandLine, title, _paneEnvironment);
+        pane.CompactStatusChanged += (source, note) => StatusText.Text = $"{source.Agent?.Name ?? source.Title}: {note}.";
         pane.SplitRequested += (_, orientation) =>
         {
             if (ReferenceEquals(_workspaces.Active?.Hub, hub))
@@ -90,6 +101,26 @@ public partial class MainWindow : Window
         };
         pane.CloseRequested += ClosePane;
         return pane;
+    }
+
+    // Every pane gets the wintilix command on PATH and the pipe of this instance.
+    private static IReadOnlyDictionary<string, string?> CreatePaneEnvironment(string pipeName)
+    {
+        var cliPath = PaneEnvironment.LocateCli(AppContext.BaseDirectory);
+        if (cliPath is null)
+        {
+            DebugLog.Warn("wintilix.exe was not found in the cli folder; panes will not have the wintilix command");
+        }
+
+        return PaneEnvironment.Build(Environment.GetEnvironmentVariable("PATH"), cliPath, pipeName);
+    }
+
+    private void OnTabRenamedByCommand(WorkspaceTab tab)
+    {
+        if (ReferenceEquals(tab, _workspaces.Active))
+        {
+            RefreshActiveWorkspaceUi();
+        }
     }
 
     private void OnActiveWorkspaceChanged() => RefreshActiveWorkspaceUi();
@@ -352,7 +383,7 @@ public partial class MainWindow : Window
         }
 
         var shell = ClaudeLauncher.PowerShellExecutable();
-        var launches = new List<(string CommandLine, string Title)>();
+        var launches = new List<(string CommandLine, string Title, bool AutoCompact)>();
         var roles = new Dictionary<string, string>();
         var problems = new List<string>();
         foreach (var spec in ClaudeLauncher.WithUniqueNames(group.Agents))
@@ -380,7 +411,8 @@ public partial class MainWindow : Window
 
             launches.Add((
                 ClaudeLauncher.BuildCommandLine(ClaudeLauncher.BuildScript(spec, folder, group.FallbackModel), shell),
-                spec.Name));
+                spec.Name,
+                spec.AutoCompact));
             roles[spec.Name] = spec.Role;
         }
 

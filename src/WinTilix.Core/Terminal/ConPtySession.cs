@@ -25,7 +25,14 @@ public sealed class ConPtySession : IDisposable
     public int LastWriteError { get; private set; }
     public int ProcessId { get; }
 
-    public static ConPtySession Start(string commandLine, string? workingDirectory, int cols = 80, int rows = 24, Action<byte[]>? onOutput = null)
+    /// <param name="environment">Variables to set (or remove, when null) for the host and the shell it starts.</param>
+    public static ConPtySession Start(
+        string commandLine,
+        string? workingDirectory,
+        int cols = 80,
+        int rows = 24,
+        Action<byte[]>? onOutput = null,
+        IReadOnlyDictionary<string, string?>? environment = null)
     {
         var hostPath = LocatePtyHost();
         var pipeName = "WinTilix." + Guid.NewGuid().ToString("N");
@@ -47,6 +54,18 @@ public sealed class ConPtySession : IDisposable
                 CreateNoWindow = true,
                 WorkingDirectory = workingDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
             };
+            foreach (var (name, value) in environment ?? new Dictionary<string, string?>())
+            {
+                if (value is null)
+                {
+                    start.Environment.Remove(name);
+                }
+                else
+                {
+                    start.Environment[name] = value;
+                }
+            }
+
             start.ArgumentList.Add(Math.Max(cols, 8).ToString());
             start.ArgumentList.Add(Math.Max(rows, 8).ToString());
             start.ArgumentList.Add(pipeName);

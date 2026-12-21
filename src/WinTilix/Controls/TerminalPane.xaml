@@ -28,6 +28,8 @@
                   CornerRadius="9" Margin="0,1,8,1" Padding="8,1" VerticalAlignment="Center">
             <Border.ContextMenu>
               <ContextMenu>
+                <MenuItem Header="Compact now" Click="CompactNow_Click"
+                          ToolTip="Type /compact into this pane now"/>
                 <MenuItem Header="Edit agent colours…" Click="EditAgentColors_Click"/>
               </ContextMenu>
             </Border.ContextMenu>

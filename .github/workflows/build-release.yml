@@ -87,11 +87,27 @@ jobs:
             -p:DebugType=None `
             -p:DebugSymbols=false
 
+          # The wintilix command goes in its own folder: panes get that folder on PATH, and
+          # wintilix.exe beside WinTilix.exe would clash because Windows file names ignore case.
+          dotnet publish src/WinTilix.Cli/WinTilix.Cli.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --output artifacts/publish/cli `
+            -p:Version=$version `
+            -p:PublishSingleFile=true `
+            -p:PublishTrimmed=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false
+
           if (-not (Test-Path "artifacts/publish/WinTilix.exe")) {
             throw "Published output is missing WinTilix.exe."
           }
           if (-not (Test-Path "artifacts/publish/WinTilix.PtyHost.exe")) {
             throw "Published output is missing WinTilix.PtyHost.exe."
+          }
+          if (-not (Test-Path "artifacts/publish/cli/wintilix.exe")) {
+            throw "Published output is missing cli/wintilix.exe."
           }
 
       - name: Install Inno Setup

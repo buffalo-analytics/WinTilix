@@ -33,9 +33,25 @@ public partial class TerminalPane : UserControl, ISyncTarget
     private SshHealth _sshHealth = SshHealth.Connecting;
     private string _sshOutputTail = "";
     private readonly DispatcherTimer _agentTimer;
+    private readonly IReadOnlyDictionary<string, string?>? _environment;
+    private readonly PaneCompactor _compactor;
     private bool _agentRefreshing;
 
     public string PaneId { get; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>The pane's root process (its PtyHost); a <c>wintilix</c> caller must descend from it.</summary>
+    public int? SessionProcessId => _session?.ProcessId;
+
+    /// <summary>Whether <c>wintilix compact</c> from this pane is honoured. Off for plain shells.</summary>
+    public bool AutoCompact
+    {
+        get => _compactor.AutoCompact;
+        set => _compactor.AutoCompact = value;
+    }
+
+    /// <summary>Raised with a short note when a compact is queued, sent or dropped.</summary>
+    public event Action<TerminalPane, string>? CompactStatusChanged;
+
     public string CommandLine { get; private set; }
     public string Title { get; private set; }
 
@@ -59,10 +75,19 @@ public partial class TerminalPane : UserControl, ISyncTarget
     /// <summary>The agent found by the last lookup (refreshed by the pane's own agent timer).</summary>
     public AgentInfo? Agent { get; private set; }
 
-    public TerminalPane(SessionHub hub, string commandLine, string title)
+    /// <param name="environment">Variables for the pane's processes, e.g. the wintilix command on PATH.</param>
+    public TerminalPane(
+        SessionHub hub, string commandLine, string title, IReadOnlyDictionary<string, string?>? environment = null)
     {
         InitializeComponent();
         _hub = hub;
+        _environment = environment;
+        _compactor = new PaneCompactor(() => _session);
+        _compactor.NoteChanged += note =>
+        {
+            UpdateAgentBadge(Agent);
+            CompactStatusChanged?.Invoke(this, note);
+        };
         _isSsh = ShellResolver.IsSshCommand(commandLine);
         CommandLine = commandLine;
         Title = title;
@@ -99,6 +124,7 @@ public partial class TerminalPane : UserControl, ISyncTarget
         {
             var agent = await Task.Run(() => AgentLocator.Find(session.ProcessId));
             ApplyAgent(agent);
+            await _compactor.ObserveAsync(agent?.Status);
         }
         catch (Exception ex)
         {
@@ -135,6 +161,10 @@ public partial class TerminalPane : UserControl, ISyncTarget
             ? $"{agent.Name} · {agent.Kind.ToString().ToLowerInvariant()}"
             : agent.Name;
         var tooltip = $"{agent.Name}\n{agent.Role ?? "no role set in agent-roles.json"}\nstatus: {agent.Status ?? "unknown"}";
+        if (_compactor.Note is { } compactNote)
+        {
+            tooltip += $"\n{compactNote}";
+        }
         if (agent.IsWaiting)
         {
             AgentBadgeText.Text = $"! {label} · needs you";
@@ -170,6 +200,11 @@ public partial class TerminalPane : UserControl, ISyncTarget
             await RefreshAgentAsync();
         }
     }
+
+    private async void CompactNow_Click(object sender, RoutedEventArgs e) => await _compactor.SendNowAsync();
+
+    /// <summary>Queues a compact for this pane's agent; null when auto-compact is off for it.</summary>
+    public CompactRequestOutcome? RequestCompact() => _compactor.Request();
 
     public void ReceiveSyncedInput(string data) => _session?.Write(data);
 
@@ -362,7 +397,8 @@ public partial class TerminalPane : UserControl, ISyncTarget
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 cols,
                 rows,
-                bytes => OnOutput(generation, bytes));
+                bytes => OnOutput(generation, bytes),
+                _environment);
             _session = session;
             session.Exited += () => Dispatcher.BeginInvoke(() =>
             {
@@ -528,6 +564,7 @@ public partial class TerminalPane : UserControl, ISyncTarget
     {
         var previous = _session;
         _session = null;
+        _compactor.Cancel();
         _sessionGeneration++;
         previous?.Dispose();
 
@@ -660,6 +697,7 @@ public partial class TerminalPane : UserControl, ISyncTarget
         _hub.Unregister(this);
         _hub.SyncModeChanged -= UpdateSyncChrome;
         _agentTimer.Stop();
+        _compactor.Cancel();
         _session?.Dispose();
         _session = null;
     }

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using WinTilix.Native;
 
@@ -38,7 +37,7 @@ public static class AgentLocator
             if (DateTime.UtcNow - _loadedAt > CacheTtl)
             {
                 _sessions = ReadSessions(SessionsDirectory);
-                _children = ReadProcessTree();
+                _children = ProcessSnapshot.ToChildren(ProcessSnapshot.ReadParents());
                 _loadedAt = DateTime.UtcNow;
             }
 
@@ -125,40 +124,4 @@ public static class AgentLocator
         root.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
-
-    private static Dictionary<int, List<int>> ReadProcessTree()
-    {
-        var children = new Dictionary<int, List<int>>();
-        var snapshot = NativeMethods.CreateToolhelp32Snapshot(NativeMethods.Th32csSnapProcess, 0);
-        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
-        {
-            return children;
-        }
-
-        try
-        {
-            var entry = new NativeMethods.ProcessEntry32
-            {
-                dwSize = (uint)Marshal.SizeOf<NativeMethods.ProcessEntry32>(),
-            };
-            for (var ok = NativeMethods.Process32FirstW(snapshot, ref entry);
-                 ok;
-                 ok = NativeMethods.Process32NextW(snapshot, ref entry))
-            {
-                var parent = (int)entry.th32ParentProcessID;
-                if (!children.TryGetValue(parent, out var list))
-                {
-                    children[parent] = list = [];
-                }
-
-                list.Add((int)entry.th32ProcessID);
-            }
-        }
-        finally
-        {
-            NativeMethods.CloseHandle(snapshot);
-        }
-
-        return children;
-    }
 }

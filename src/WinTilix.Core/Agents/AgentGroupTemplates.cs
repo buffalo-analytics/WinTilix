@@ -37,6 +37,7 @@ public static class AgentGroupTemplates
                 Folder = agent.Folder,
                 Prompt = agent.Prompt,
                 FirstMessage = agent.FirstMessage,
+                AutoCompact = agent.AutoCompact,
             })
             .ToList(),
     };

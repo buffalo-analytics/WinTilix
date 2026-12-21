@@ -33,6 +33,15 @@ public class ConPtySessionTests
         Assert.Contains("pty-size: cols=132 rows=44", result.Output);
     }
 
+    [Fact]
+    public void Environment_reaches_the_shell_through_the_host()
+    {
+        var result = RunPtyCheck("environment");
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("PTY_CHECK_ENVIRONMENT_OK", result.Output);
+        Assert.Contains("pty-output: WIN_TILIX_ENV_OK", result.Output);
+    }
+
     private static (int ExitCode, string Output) RunPtyCheck(string mode)
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "WinTilix.PtyCheck.exe");

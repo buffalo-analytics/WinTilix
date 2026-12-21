@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- wintilix.exe lives in a cli folder beside WinTilix.exe: Windows file names ignore case. -->
+    <AssemblyName>wintilix</AssemblyName>
+    <RootNamespace>WinTilix.Cli</RootNamespace>
+    <Description>The wintilix command for sessions running inside WinTilix panes</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Shared with the app's pipe server. Linked rather than referenced so the command stays small and trimmable. -->
+  <ItemGroup>
+    <Compile Include="..\WinTilix.Core\Remote\RemoteProtocol.cs" Link="Remote\RemoteProtocol.cs" />
+    <Compile Include="..\WinTilix.Core\Remote\RemoteCommandLine.cs" Link="Remote\RemoteCommandLine.cs" />
+  </ItemGroup>
+
+</Project>

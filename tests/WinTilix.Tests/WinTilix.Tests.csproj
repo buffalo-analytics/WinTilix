@@ -16,6 +16,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WinTilix.Core\WinTilix.Core.csproj" />
     <ProjectReference Include="..\..\tools\WinTilix.PtyCheck\WinTilix.PtyCheck.csproj" />
+    <!-- Built for the end-to-end pipe tests, which run wintilix.exe as a child process. -->
+    <ProjectReference Include="..\..\src\WinTilix.Cli\WinTilix.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

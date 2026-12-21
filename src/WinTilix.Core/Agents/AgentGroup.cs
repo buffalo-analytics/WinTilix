@@ -21,6 +21,9 @@ public sealed class AgentLaunchSpec
 
     /// <summary>Optional opening message; empty leaves the agent waiting for input.</summary>
     public string FirstMessage { get; set; } = "";
+
+    /// <summary>Lets the agent ask for /compact with <c>wintilix compact</c>; WinTilix types it once the agent is idle.</summary>
+    public bool AutoCompact { get; set; }
 }
 
 public sealed class AgentGroupDefinition
@@ -151,6 +154,7 @@ public static class ClaudeLauncher
                 Folder = spec.Folder,
                 Prompt = spec.Prompt,
                 FirstMessage = spec.FirstMessage,
+                AutoCompact = spec.AutoCompact,
             });
         }
 
