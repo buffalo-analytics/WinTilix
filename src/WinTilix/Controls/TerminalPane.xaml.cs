@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using WinTilix.Agents;
 using WinTilix.Diagnostics;
+using WinTilix.Links;
 using WinTilix.Session;
 using WinTilix.Terminal;
 
@@ -266,7 +267,30 @@ public partial class TerminalPane : UserControl, ISyncTarget
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreDevToolsEnabled = false;
         core.WebMessageReceived += OnWebMessage;
-        core.Navigate("https://wintilix.assets/terminal.html");
+        core.NewWindowRequested += OnNewWindowRequested;
+        core.NavigationStarting += OnNavigationStarting;
+        core.Navigate(TerminalPageAddress);
+    }
+
+    private const string TerminalPageAddress = "https://wintilix.assets/terminal.html";
+
+    // Links never get a WebView2 popup window; the real browser opens them instead.
+    private static void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        LinkOpener.Shared.Open(e.Uri);
+    }
+
+    // The pane only ever shows the terminal page; any other top-level navigation goes to the browser.
+    private static void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (e.Uri.StartsWith(TerminalPageAddress, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        LinkOpener.Shared.Open(e.Uri);
     }
 
     private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -319,6 +343,12 @@ public partial class TerminalPane : UserControl, ISyncTarget
                 break;
             case "paste-request":
                 Dispatcher.BeginInvoke(PasteFromClipboard);
+                break;
+            case "open-link":
+                if (msg.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String)
+                {
+                    LinkOpener.Shared.Open(url.GetString());
+                }
                 break;
         }
     }

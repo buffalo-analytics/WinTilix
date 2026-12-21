@@ -19,8 +19,22 @@
   <div id="terminal"></div>
   <script src="xterm.js"></script>
   <script src="xterm-addon-fit.js"></script>
+  <script src="xterm-addon-web-links.js"></script>
   <script>
+    // Links (OSC 8 hyperlinks and plain URLs) open on a left click through the host, which hands
+    // http/https to the real browser. xterm's default would window.open a bare WebView2 popup.
+    function openLink(event, url) {
+      if (event && event.button !== 0) {
+        return;
+      }
+      if (event) {
+        event.preventDefault();
+      }
+      post({ type: "open-link", url });
+    }
+
     const term = new Terminal({
+      linkHandler: { activate: openLink, allowNonHttpProtocols: false },
       cursorBlink: true,
       fontFamily: "Cascadia Mono, Consolas, Courier New, monospace",
       fontSize: 13,
@@ -33,6 +47,7 @@
     });
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
+    term.loadAddon(new WebLinksAddon.WebLinksAddon(openLink));
     term.open(document.getElementById("terminal"));
 
     function post(msg) {
