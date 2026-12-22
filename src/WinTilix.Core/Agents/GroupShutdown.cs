@@ -75,10 +75,17 @@ public sealed class ShutdownWatch(TimeProvider clock)
 
 public static class GroupShutdown
 {
-    /// <summary>Typed into each agent when its group tab is closed gracefully. One line: a newline would submit early.</summary>
-    public const string Message =
+    /// <summary>
+    /// Typed into each agent when its group tab is closed gracefully. One line: a newline would submit early.
+    /// Agents often share a folder, so each gets its own file name or the last one replaces the other notes.
+    /// </summary>
+    public static string MessageFor(string? agentName) =>
         "WinTilix is closing this group. Stop at a safe point: start nothing new, finish or cleanly abort " +
         "any git, push, deploy or database step in flight, then save your state (handoff note or memory: " +
         "branch, sha, worktree, test pair, next step, traps) so a fresh session can continue. " +
+        $"Other agents may share this folder: name a handoff file {HandoffFile(agentName)} and do not overwrite theirs. " +
         "Reply \"ready\" in one line and stop.";
+
+    private static string HandoffFile(string? agentName) =>
+        "HANDOFF-" + string.Concat((agentName ?? "agent").Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '-')) + ".md";
 }

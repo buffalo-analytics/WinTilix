@@ -5,7 +5,7 @@ using WinTilix.Controls;
 namespace WinTilix.Session;
 
 /// <summary>
-/// Closes an agent group gracefully: types <see cref="GroupShutdown.Message"/> into every agent pane
+/// Closes an agent group gracefully: types <see cref="GroupShutdown.MessageFor"/> into every agent pane
 /// (waiting for any agent that is asking the user something) and raises <see cref="Finished"/> once
 /// every agent has saved and gone idle, or exited.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class GroupShutdownRun : IDisposable
         {
             if (watch.Observe(pane.Agent?.Status))
             {
-                await pane.TypeLineAsync(GroupShutdown.Message);
+                await pane.TypeLineAsync(GroupShutdown.MessageFor(pane.Agent?.Name));
             }
         }
 

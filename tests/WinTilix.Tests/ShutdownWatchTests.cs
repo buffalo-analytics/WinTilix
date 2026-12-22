@@ -70,4 +70,12 @@ public class ShutdownWatchTests
         Assert.False(_watch.Observe(null));
         Assert.Equal(ShutdownStep.Done, _watch.Step);
     }
+
+    [Fact]
+    public void EachAgentGetsItsOwnHandoffFile()
+    {
+        Assert.Contains("HANDOFF-qa.md", GroupShutdown.MessageFor("qa"));
+        Assert.Contains("HANDOFF-data-qa-1-.md", GroupShutdown.MessageFor("data/qa 1\n"));
+        Assert.DoesNotContain('\n', GroupShutdown.MessageFor("a\nb"));
+    }
 }
